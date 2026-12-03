@@ -1,0 +1,226 @@
+<mujoco model="hexapod_two_joint_experiment_slope20">
+  <compiler angle="degree" inertiafromgeom="true" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="RK4"/>
+
+  <!--
+    Coordinate convention:
+      +x = forward
+      +y = robot left
+      +z = up
+
+    Leg numbering:
+      1 = LF = left front   = Tripod A
+      2 = RF = right front  = Tripod B
+      3 = RM = right middle = Tripod A
+      4 = LM = left middle  = Tripod B
+      5 = LR = left rear    = Tripod A
+      6 = RR = right rear   = Tripod B
+  -->
+
+  <default>
+    <joint damping="0.22" armature="0.01"/>
+    <position kp="18" ctrllimited="true" ctrlrange="-1.2 1.2"/>
+    <geom solref="0.01 1" solimp="0.9 0.95 0.001"/>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" width="512" height="512"
+             rgb1="0.18 0.18 0.18" rgb2="0.28 0.28 0.28"/>
+    <material name="groundmat" texture="grid" texrepeat="5 5" reflectance="0.1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 -2 4" dir="0 0 -1" diffuse="1 1 1"/>
+    <camera name="main_camera" pos="-1.5 -2.2 1.05" xyaxes="1 -0.35 0 0.10 0.25 1"/>
+
+    <!-- Ground is collision group 1. Feet are collision group 2.
+         This makes feet collide with ground but not with each other. -->
+    <!-- 20 degree uphill slope.
+         The plane is rotated about MuJoCo's lateral y-axis so +x is uphill.
+         Gait timing, joint targets, actuator settings, and leg geometry are unchanged. -->
+    <geom name="ground" type="plane" size="6 3 0.1" material="groundmat"
+          euler="0 -20 0"
+          contype="1" conaffinity="2" friction="1.8 0.05 0.02"/>
+
+    <!-- Torso is initially pitched to match the 20 degree slope.
+         This avoids starting with the front feet buried in the inclined plane.
+         The gait controller still uses the exact same phi/theta timing and targets. -->
+    <body name="torso" pos="0 0 0.361" euler="0 -20 0">
+      <freejoint/>
+      <geom name="torso_geom" type="box" size="0.36 0.145 0.055"
+            mass="1.20" rgba="0.20 0.35 0.85 1"
+            contype="0" conaffinity="0"/>
+      <site name="torso_site" pos="0 0 0" size="0.012" rgba="0 0 1 1"/>
+
+      <body name="egg_payload" pos="0 0 0.105">
+        <geom name="egg_geom" type="ellipsoid" size="0.045 0.032 0.032"
+              mass="0.06" rgba="1.0 0.92 0.75 1"
+              contype="0" conaffinity="0"/>
+        <site name="egg_site" pos="0 0 0" size="0.012" rgba="1 0 0 1"/>
+      </body>
+
+      <!--
+        True separated two-rotational-joint leg:
+          Joint 1 = lift hinge at body
+          upper link = visible short link
+          Joint 2 = swing hinge at end of upper link
+          lower link = visible long link
+          foot = only major colliding part
+      -->
+
+      <!-- Leg 1: LF, Tripod A -->
+      <body name="leg1_LF_lift_frame" pos="0.26 0.23 0">
+        <inertial pos="0 0 0" mass="0.002" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="lift1_LF" type="hinge" axis="1 0 0" range="-20 55"/>
+        <geom name="lift_marker1" type="sphere" pos="0 0 0" size="0.030"
+              mass="0.002" rgba="1 1 0 1" contype="0" conaffinity="0"/>
+        <geom name="upper_link1" type="capsule" fromto="0 0 0 0 0.090 -0.090"
+              size="0.018" mass="0.025" rgba="1.0 0.55 0.20 1"
+              contype="0" conaffinity="0"/>
+        <body name="leg1_LF_swing_frame" pos="0 0.090 -0.090">
+          <joint name="swing1_LF" type="hinge" axis="0 0 -1" range="-45 50"/>
+          <geom name="swing_marker1" type="sphere" pos="0 0 0" size="0.026"
+                mass="0.002" rgba="1 0 1 1" contype="0" conaffinity="0"/>
+          <geom name="lower_link1" type="capsule" fromto="0 0 0 0 0.120 -0.235"
+                size="0.020" mass="0.050" rgba="0.85 0.20 0.20 1"
+                contype="0" conaffinity="0"/>
+          <geom name="foot1" type="box" pos="0 0.120 -0.235"
+                size="0.045 0.025 0.014" mass="0.025"
+                rgba="0.05 0.05 0.05 1" contype="2" conaffinity="1"
+                friction="2.0 0.06 0.03"/>
+          <site name="foot1_site" pos="0 0.120 -0.235" size="0.011" rgba="1 0 0 1"/>
+        </body>
+      </body>
+      <!-- Leg 2: RF, Tripod B -->
+      <body name="leg2_RF_lift_frame" pos="0.26 -0.23 0">
+        <inertial pos="0 0 0" mass="0.002" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="lift2_RF" type="hinge" axis="-1 0 0" range="-20 55"/>
+        <geom name="lift_marker2" type="sphere" pos="0 0 0" size="0.030"
+              mass="0.002" rgba="1 1 0 1" contype="0" conaffinity="0"/>
+        <geom name="upper_link2" type="capsule" fromto="0 0 0 0 -0.090 -0.090"
+              size="0.018" mass="0.025" rgba="1.0 0.55 0.20 1"
+              contype="0" conaffinity="0"/>
+        <body name="leg2_RF_swing_frame" pos="0 -0.090 -0.090">
+          <joint name="swing2_RF" type="hinge" axis="0 0 1" range="-45 50"/>
+          <geom name="swing_marker2" type="sphere" pos="0 0 0" size="0.026"
+                mass="0.002" rgba="1 0 1 1" contype="0" conaffinity="0"/>
+          <geom name="lower_link2" type="capsule" fromto="0 0 0 0 -0.120 -0.235"
+                size="0.020" mass="0.050" rgba="0.20 0.85 0.25 1"
+                contype="0" conaffinity="0"/>
+          <geom name="foot2" type="box" pos="0 -0.120 -0.235"
+                size="0.045 0.025 0.014" mass="0.025"
+                rgba="0.05 0.05 0.05 1" contype="2" conaffinity="1"
+                friction="2.0 0.06 0.03"/>
+          <site name="foot2_site" pos="0 -0.120 -0.235" size="0.011" rgba="0 1 0 1"/>
+        </body>
+      </body>
+      <!-- Leg 3: RM, Tripod A -->
+      <body name="leg3_RM_lift_frame" pos="0.00 -0.23 0">
+        <inertial pos="0 0 0" mass="0.002" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="lift3_RM" type="hinge" axis="-1 0 0" range="-20 55"/>
+        <geom name="lift_marker3" type="sphere" pos="0 0 0" size="0.030"
+              mass="0.002" rgba="1 1 0 1" contype="0" conaffinity="0"/>
+        <geom name="upper_link3" type="capsule" fromto="0 0 0 0 -0.090 -0.090"
+              size="0.018" mass="0.025" rgba="1.0 0.55 0.20 1"
+              contype="0" conaffinity="0"/>
+        <body name="leg3_RM_swing_frame" pos="0 -0.090 -0.090">
+          <joint name="swing3_RM" type="hinge" axis="0 0 1" range="-45 50"/>
+          <geom name="swing_marker3" type="sphere" pos="0 0 0" size="0.026"
+                mass="0.002" rgba="1 0 1 1" contype="0" conaffinity="0"/>
+          <geom name="lower_link3" type="capsule" fromto="0 0 0 0 -0.120 -0.235"
+                size="0.020" mass="0.050" rgba="0.85 0.20 0.20 1"
+                contype="0" conaffinity="0"/>
+          <geom name="foot3" type="box" pos="0 -0.120 -0.235"
+                size="0.045 0.025 0.014" mass="0.025"
+                rgba="0.05 0.05 0.05 1" contype="2" conaffinity="1"
+                friction="2.0 0.06 0.03"/>
+          <site name="foot3_site" pos="0 -0.120 -0.235" size="0.011" rgba="1 0 0 1"/>
+        </body>
+      </body>
+      <!-- Leg 4: LM, Tripod B -->
+      <body name="leg4_LM_lift_frame" pos="0.00 0.23 0">
+        <inertial pos="0 0 0" mass="0.002" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="lift4_LM" type="hinge" axis="1 0 0" range="-20 55"/>
+        <geom name="lift_marker4" type="sphere" pos="0 0 0" size="0.030"
+              mass="0.002" rgba="1 1 0 1" contype="0" conaffinity="0"/>
+        <geom name="upper_link4" type="capsule" fromto="0 0 0 0 0.090 -0.090"
+              size="0.018" mass="0.025" rgba="1.0 0.55 0.20 1"
+              contype="0" conaffinity="0"/>
+        <body name="leg4_LM_swing_frame" pos="0 0.090 -0.090">
+          <joint name="swing4_LM" type="hinge" axis="0 0 -1" range="-45 50"/>
+          <geom name="swing_marker4" type="sphere" pos="0 0 0" size="0.026"
+                mass="0.002" rgba="1 0 1 1" contype="0" conaffinity="0"/>
+          <geom name="lower_link4" type="capsule" fromto="0 0 0 0 0.120 -0.235"
+                size="0.020" mass="0.050" rgba="0.20 0.85 0.25 1"
+                contype="0" conaffinity="0"/>
+          <geom name="foot4" type="box" pos="0 0.120 -0.235"
+                size="0.045 0.025 0.014" mass="0.025"
+                rgba="0.05 0.05 0.05 1" contype="2" conaffinity="1"
+                friction="2.0 0.06 0.03"/>
+          <site name="foot4_site" pos="0 0.120 -0.235" size="0.011" rgba="0 1 0 1"/>
+        </body>
+      </body>
+      <!-- Leg 5: LR, Tripod A -->
+      <body name="leg5_LR_lift_frame" pos="-0.26 0.23 0">
+        <inertial pos="0 0 0" mass="0.002" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="lift5_LR" type="hinge" axis="1 0 0" range="-20 55"/>
+        <geom name="lift_marker5" type="sphere" pos="0 0 0" size="0.030"
+              mass="0.002" rgba="1 1 0 1" contype="0" conaffinity="0"/>
+        <geom name="upper_link5" type="capsule" fromto="0 0 0 0 0.090 -0.090"
+              size="0.018" mass="0.025" rgba="1.0 0.55 0.20 1"
+              contype="0" conaffinity="0"/>
+        <body name="leg5_LR_swing_frame" pos="0 0.090 -0.090">
+          <joint name="swing5_LR" type="hinge" axis="0 0 -1" range="-45 50"/>
+          <geom name="swing_marker5" type="sphere" pos="0 0 0" size="0.026"
+                mass="0.002" rgba="1 0 1 1" contype="0" conaffinity="0"/>
+          <geom name="lower_link5" type="capsule" fromto="0 0 0 0 0.120 -0.235"
+                size="0.020" mass="0.050" rgba="0.85 0.20 0.20 1"
+                contype="0" conaffinity="0"/>
+          <geom name="foot5" type="box" pos="0 0.120 -0.235"
+                size="0.045 0.025 0.014" mass="0.025"
+                rgba="0.05 0.05 0.05 1" contype="2" conaffinity="1"
+                friction="2.0 0.06 0.03"/>
+          <site name="foot5_site" pos="0 0.120 -0.235" size="0.011" rgba="1 0 0 1"/>
+        </body>
+      </body>
+      <!-- Leg 6: RR, Tripod B -->
+      <body name="leg6_RR_lift_frame" pos="-0.26 -0.23 0">
+        <inertial pos="0 0 0" mass="0.002" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="lift6_RR" type="hinge" axis="-1 0 0" range="-20 55"/>
+        <geom name="lift_marker6" type="sphere" pos="0 0 0" size="0.030"
+              mass="0.002" rgba="1 1 0 1" contype="0" conaffinity="0"/>
+        <geom name="upper_link6" type="capsule" fromto="0 0 0 0 -0.090 -0.090"
+              size="0.018" mass="0.025" rgba="1.0 0.55 0.20 1"
+              contype="0" conaffinity="0"/>
+        <body name="leg6_RR_swing_frame" pos="0 -0.090 -0.090">
+          <joint name="swing6_RR" type="hinge" axis="0 0 1" range="-45 50"/>
+          <geom name="swing_marker6" type="sphere" pos="0 0 0" size="0.026"
+                mass="0.002" rgba="1 0 1 1" contype="0" conaffinity="0"/>
+          <geom name="lower_link6" type="capsule" fromto="0 0 0 0 -0.120 -0.235"
+                size="0.020" mass="0.050" rgba="0.20 0.85 0.25 1"
+                contype="0" conaffinity="0"/>
+          <geom name="foot6" type="box" pos="0 -0.120 -0.235"
+                size="0.045 0.025 0.014" mass="0.025"
+                rgba="0.05 0.05 0.05 1" contype="2" conaffinity="1"
+                friction="2.0 0.06 0.03"/>
+          <site name="foot6_site" pos="0 -0.120 -0.235" size="0.011" rgba="0 1 0 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <position name="lift_motor1" joint="lift1_LF"/>
+    <position name="swing_motor1" joint="swing1_LF"/>
+    <position name="lift_motor2" joint="lift2_RF"/>
+    <position name="swing_motor2" joint="swing2_RF"/>
+    <position name="lift_motor3" joint="lift3_RM"/>
+    <position name="swing_motor3" joint="swing3_RM"/>
+    <position name="lift_motor4" joint="lift4_LM"/>
+    <position name="swing_motor4" joint="swing4_LM"/>
+    <position name="lift_motor5" joint="lift5_LR"/>
+    <position name="swing_motor5" joint="swing5_LR"/>
+    <position name="lift_motor6" joint="lift6_RR"/>
+    <position name="swing_motor6" joint="swing6_RR"/>
+  </actuator>
+</mujoco>
